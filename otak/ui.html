@@ -324,13 +324,13 @@ I('bLive').onclick=function(){
       rg.onerror=function(e){if(e.error==='not-allowed'||e.error==='service-not-allowed'){bisu=true;ikon(mc,'micmati','Nyalain mic');mc.classList.remove('nyala');tulisKet('Micnya belum diizinin, ketik aja')}};
       rg.onend=function(){rg=null;if(!hidup||g!==giliran||bisu)return;if(akhir.trim())jawab(akhir.trim(),null);else dengar()};rg.start();return}
     if(!st){try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});if(!hidup){st.getTracks().forEach(function(t){t.stop()});return}an=AC.createAnalyser();an.fftSize=1024;AC.createMediaStreamSource(st).connect(an);buf=new Float32Array(1024)}
-      catch(e){bisu=true;ikon(mc,'micmati','Nyalain mic');mc.classList.remove('nyala');tulisKet('Micnya belum diizinin, ketik aja');return}}
+      catch(e){bisu=true;ikon(mc,'micmati','Nyalain mic');mc.classList.remove('nyala');tulisKet('Micnya diblokir di sini. Buka di Chrome atau Edge terus izinin mic, atau ketik aja');return}}
     if(g!==giliran)return;var r=rec=rekamMulai(st),mulaiB=0,akhirB=0,t0=performance.now();
     (function jaga(){
       if(!hidup||g!==giliran||r.state!=='recording')return;var n=performance.now(),v=keras(an,buf),ada=v>Math.max(.014,lantai*2.6);
       if(!ada)lantai+=(v-lantai)*.03;else{if(!mulaiB){mulaiB=n;M.rasa='senang'}akhirB=n}
       if(mulaiB&&akhirB-mulaiB<140&&n-akhirB>500)mulaiB=0;
-      if((mulaiB&&n-akhirB>850)||n-t0>30000&&mulaiB){r.stop();bunyi('tangkap');r.akhir.then(function(b){if(!r.buang&&g===giliran)jawab('',b)});return}
+      if((mulaiB&&n-akhirB>650)||n-t0>30000&&mulaiB){r.stop();bunyi('tangkap');r.akhir.then(function(b){if(!r.buang&&g===giliran)jawab('',b)});return}
       if(!mulaiB&&n-t0>9000){r.buang=true;r.stop();dengar();return}
       requestAnimationFrame(jaga)})()}
   function ketik(){var t=isi.value.trim();if(!t)return;isi.value='';potong();henti();jawab(t,null)}
@@ -345,7 +345,7 @@ I('bLive').onclick=function(){
         var t9=performance.now();await new Promise(function(r){suaraBrowser(b,r);setTimeout(r,3000+b.length*110)});j=false;if(performance.now()-t9<900)await tunggu(1500+b.length*45);if(hidup&&g===giliran)dengar();return}
       var berkas=blob?await unggahBlob(blob,'live'):'';if(g!==giliran)return;
       var L=(await panggil('neutral.live',[berkas,teks,O.riwayat.slice(-8)])).id;if(g!==giliran)return;idL=L;var n=0,antri=[],habis=false,e0='',tanya=teks,semua1='';
-      var ambil=(async function(){for(;;){var d=await panggil('neutral.cek_live',[L,n]);if(!hidup||g!==giliran)return;if(d.dengar&&!tanya){tanya=d.dengar;tulisKet('Bentar, gw mikir',tanya)}n+=d.potongan.length;antri=antri.concat(d.potongan);semua1=d.teks;e0=d.gagal;if(d.selesai){habis=true;return}await tunggu(200)}})();ambil.catch(function(e){e0=e.message;habis=true});
+      var ambil=(async function(){for(;;){var d=await panggil('neutral.cek_live',[L,n]);if(!hidup||g!==giliran)return;if(d.dengar&&!tanya){tanya=d.dengar;tulisKet('Bentar, gw mikir',tanya)}n+=d.potongan.length;antri=antri.concat(d.potongan);semua1=d.teks;e0=d.gagal;if(d.selesai){habis=true;return}await tunggu(80)}})();ambil.catch(function(e){e0=e.message;habis=true});
       while(hidup&&g===giliran){
         if(!antri.length){if(habis)break;await tunggu(60);continue}
         var p=antri.shift(),bin=Uint8Array.from(atob(p.a.split(',')[1]),function(c){return c.charCodeAt(0)}),ab=await AC.decodeAudioData(bin.buffer);if(!hidup||g!==giliran)return;

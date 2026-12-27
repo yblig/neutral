@@ -582,6 +582,33 @@ def ngomong(teks, gaya="natural, lively everyday conversation", pemeran="", lang
         v = mulut(); ref = {} if pemeran else {"reference_wav_path": SUARA["tiru"] or SUARA["asli"]}
         with torch.inference_mode(): w = v.generate(text="(" + (pemeran + ", " if pemeran else "") + gaya + ")" + teks, cfg_value=2.0, inference_timesteps=langkah, **ref)
         return np.asarray(w, dtype=np.float32).reshape(-1), v.tts_model.sample_rate
+CONTOH = {"netral": "Halo, gw Neutral. Seneng banget akhirnya bisa ngobrol langsung sama lu hari ini!", "senang": "Wah, asik banget sih! Gw ikut seneng dengernya, beneran deh, keren parah!", "ketawa": "[laughing] Aduh, lucu banget sumpah! Gw gak kuat, lu ada ada aja!", "sedih": "Yah, gw ikut sedih dengernya. Pasti berat banget ya buat lu, gw temenin di sini.", "kaget": "Hah, serius lu? Ya ampun, gw kaget banget, kok bisa gitu sih!", "jahil": "Hmm, masa sih? Gw jadi curiga nih, jangan jangan lu yang makan kuenya, hayo ngaku.", "mikir": "Hmm, bentar ya, gw pikirin dulu. Kayaknya sih ada cara yang lebih gampang.", "lembut": "Pelan pelan aja ya, gak usah buru buru. Lu udah hebat kok sampe sini.", "marah": "Ih, kesel banget gw dengernya! Kok ada sih orang yang tega kayak gitu!", "serius": "Oke, dengerin gw baik baik ya. Ini penting, jadi pelan pelan aja."}
+RAGAM = {}   # rasa -> prompt suara buat model cepat
+def lidah():
+    """Model suara cepat buat live dan bacain. Bobotnya buat pemakaian non komersial (CC BY-NC)."""
+    if "lidah" not in ALAT:
+        longgar(3.2, "suara")
+        from omnivoice import OmniVoice
+        ALAT["lidah"] = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cuda:0", dtype=torch.float16)
+    return ALAT["lidah"]
+def siapin_ragam():
+    """Rekam suara Neutral di tiap emosi sekali aja, terus ditiru model cepat pas live."""
+    for rasa, kata in CONTOH.items():
+        f = os.path.join(GUDANG, "ragam_" + rasa + ".wav")
+        if not os.path.exists(f):
+            if rasa == "netral":
+                with ANTRI: mulut()
+                f = SUARA["asli"]
+            else: w, sr = ngomong(kata, RASA[rasa]); sf.write(f, w, sr)
+        with ANTRI: RAGAM[rasa] = lidah().create_voice_clone_prompt(ref_audio=f, ref_text=re.sub(r"\[[^\]]*\]\s*", "", kata))
+    with ANTRI: ALAT.pop("suara", None); gc.collect(); torch.cuda.empty_cache()
+def ngomong_cepat(teks, rasa="netral", en=False):
+    p = SUARA.get("tiru_cepat") if SUARA["tiru"] else RAGAM.get(rasa) or RAGAM.get("netral")
+    if p is None: return ngomong(teks, RASA[rasa], "", 6)
+    for a, b in (("[laughing]", "[laughter]"), ("[Uhm]", "Hmm,"), ("[Shh]", "Sst,"), ("[Question-ei]", "[question-ei]"), ("[Surprise-wa]", "[surprise-wa]"), ("[Dissatisfaction-hnn]", "[dissatisfaction-hnn]")): teks = teks.replace(a, b)
+    with ANTRI:
+        v = lidah(); w = v.generate(text=teks, language="en" if en else "id", voice_clone_prompt=p, num_step=16, guidance_scale=2.0)[0]
+        return np.asarray(w, dtype=np.float32).reshape(-1), v.sampling_rate
 def singkat_llm(sistem, isi, maks=60, sampel=False):
     with ANTRI:
         i = tok(tok.apply_chat_template([{"role": "system", "content": sistem}] + (isi if isinstance(isi, list) else [{"role": "user", "content": isi}]), tokenize=False, add_generation_prompt=True, enable_thinking=False), return_tensors="pt", add_special_tokens=False).to("cuda")
@@ -619,7 +646,7 @@ def naskah(t):
         elif l in ("jeda", "pause"): simpan(); hasil.append(("jeda", "", ""))
         else: simpan(); hasil.append(("efek", re.sub(r"(?i)^(sfx|efek( suara)?|sound)\s*:\s*", "", g), ""))
     simpan(); return hasil
-def rekam(t, pemeran="", k=None):
+def rekam(t, pemeran="", k=None, cepat=False):
     """Naskah jadi satu rekaman."""
     SR = 48000; out = np.zeros(0, np.float32); catat = []
     for jenis, isi, rasa in naskah(t)[:24]:
@@ -631,17 +658,17 @@ def rekam(t, pemeran="", k=None):
                 w, sr, c = efek(isi); w = w[:sr * 8] * (0.55 / (float(np.abs(w).max()) or 1)); catat += [c] if c else []
             else:
                 if k: tahap(k, "Ngerekam: " + isi[:50])
-                w, sr = ngomong(isi, RASA[rasa], pemeran); w = w * (0.85 / (float(np.abs(w).max()) or 1))
+                w, sr = ngomong_cepat(isi, rasa, bahasa_inggris([{"role": "user", "content": isi}])) if cepat else ngomong(isi, RASA[rasa], pemeran); w = w * (0.85 / (float(np.abs(w).max()) or 1))
         except ValueError as e: catat.append(str(e)); continue
         w = samain(w, sr, SR); n = min(len(w) // 2, 480); w = w.copy(); w[:n] *= np.linspace(0, 1, n); w[-n:] *= np.linspace(1, 0, n)
         out = np.concatenate([out, w, np.zeros(int(SR * 0.12), np.float32)])
     return out, SR, " ".join(catat)
-KERJA_SUARA = re.compile(r"\b(bikin\w*|buat\w*|bacain|bacakan|ucapin|ucapkan|suarain|bilang|ngomong|omongin|generate|make|create|say|read|speak|narrate|kasih|putar|puterin|cerita\w*|rekam\w*)\b", re.I)
-SOAL_SUARA = re.compile(r"\b(suara\w*|voice|sfx|sound|audio|rekaman|voice ?over|dubbing|narasi|suarain)\b", re.I)
+KERJA_SUARA = re.compile(r"\b(bikin\w*|buat\w*|bacain|bacakan|ucapin|ucapkan|suarain|bilang|ngomong|omongin|generate|make|create|say|read|speak|narrate|kasih|tts|putar|puterin|cerita\w*|rekam\w*)\b", re.I)
+SOAL_SUARA = re.compile(r"\b(tts|suara\w*|voice|sfx|sound|audio|rekaman|voice ?over|dubbing|narasi|suarain)\b", re.I)
 TIRU = re.compile(r"\b(clone|cloning|klon\w*|tiru\w*|niru\w*|jiplak)\b.*\b(suara|voice)\b|\b(suara|voice)\b.*\b(clone|cloning|klon\w*|tiru\w*|niru\w*)\b", re.I)
 def minta_suara(q):
     tag = any(x[1:-1].strip().lower() in LEDAK or x[1:-1].strip().lower() in RASA or x[1:-1].strip().lower() in RASA_LAIN for x in re.findall(r"\[[^\[\]]{2,40}\]", q))
-    return tag or bool(re.search(r"\b(suarain|bacain|sfx|voice ?over)\b", q, re.I)) or bool(KERJA_SUARA.search(q) and SOAL_SUARA.search(q))
+    return tag or bool(re.search(r"\b(suarain|bacain|tts|sfx|voice ?over)\b", q, re.I)) or bool(KERJA_SUARA.search(q) and SOAL_SUARA.search(q))
 def buat_suara(q, pesan, k):
     if TIRU.search(q): k["teks"] = "Buat niru suara, buka Setelan di kanan atas terus pencet Rekam suara. Rekam suara lu sendiri 5 sampai 20 detik, atau punya orang yang udah ngizinin. Abis itu semua omongan gw pake suara itu."; return
     tahap(k, "Nulis naskah suaranya")
@@ -666,7 +693,7 @@ def ucap(teks):
     id = uuid.uuid4().hex; k = KERJA[id] = kerja_baru()
     def f():
         try:
-            t = re.sub(PAGAR + r".*?(" + PAGAR + r"|$)", " ", teks, flags=re.S); t = re.sub(r"\[\d+\]|https?://\S+|[*#`]", "", t); w, sr, _ = rekam(t[:700], "", k); k["audio"] = ke_mp3(w, sr) if len(w) else ""
+            t = re.sub(PAGAR + r".*?(" + PAGAR + r"|$)", " ", teks, flags=re.S); t = re.sub(r"\[\d+\]|https?://\S+|[*#`]", "", t); w, sr, _ = rekam(t[:700], "", k, True); k["audio"] = ke_mp3(w, sr) if len(w) else ""
         except Exception as e: k["gagal"] = "Suaranya gagal: " + str(e)[:160]
         k["selesai"] = True
     threading.Thread(target=f, daemon=True).start(); return JSON({"id": id})
@@ -679,6 +706,8 @@ def pasang_suara(id, izin):
     try: n = sf.info(o).duration
     except Exception: n = 0
     if n < 4: return JSON({"ok": False, "pesan": "Kependekan, rekam minimal 5 detik."})
+    kata = dengar(o)
+    with ANTRI: SUARA["tiru_cepat"] = lidah().create_voice_clone_prompt(ref_audio=o, ref_text=kata)
     SUARA["tiru"] = o; return JSON({"ok": True, "pesan": "Udah, sekarang gw pake suara itu."})
 def lepas_suara(): SUARA["tiru"] = ""; return JSON({"ok": True})
 def live(berkas, teks, riwayat):
@@ -711,7 +740,7 @@ def live(berkas, teks, riwayat):
                 for kal in re.findall(r".+?(?:[.!?]+(?=\s|$)|$)", isi):
                     if k["stop"]: return
                     if not re.search(r"\w", kal): continue
-                    w, sr = ngomong(kal.strip(), RASA[r], "", 6); k["potongan"].append({"a": ke_mp3(w, sr), "rasa": "ketawa" if "[laughing]" in kal else r, "teks": re.sub(r"\[[^\]]*\]\s*", "", kal).strip()})
+                    w, sr = ngomong_cepat(kal.strip(), r, en); k["potongan"].append({"a": ke_mp3(w, sr), "rasa": "ketawa" if "[laughing]" in kal else r, "teks": re.sub(r"\[[^\]]*\]\s*", "", kal).strip()})
         except Exception as e: k["gagal"] = "Suaranya lagi ngadat: " + str(e)[:160]
         finally: k["selesai"] = True
     threading.Thread(target=f, daemon=True).start(); return JSON({"id": id})
@@ -734,7 +763,7 @@ def panaskan():
     try: lihat([Image.new("RGB", (640, 480), "white")], "Apa warnanya?", 12)
     except Exception: pass
     try:
-        with ANTRI: mulut()
+        siapin_ragam()
     except Exception as e: print("Suara belum bisa dimuat:", str(e)[:200])
 threading.Thread(target=panaskan, daemon=True).start()
 def tampil(html): display(HTML(html))
