@@ -593,6 +593,7 @@ def ngomong(teks, gaya="natural, lively everyday conversation", pemeran="", lang
         with torch.inference_mode(): w = v.generate(text="(" + (pemeran + ", " if pemeran else "") + gaya + ")" + teks, cfg_value=2.0, inference_timesteps=langkah, **ref)
         return np.asarray(w, dtype=np.float32).reshape(-1), v.tts_model.sample_rate
 CONTOH = {"netral": "Halo, gw Neutral. Seneng banget akhirnya bisa ngobrol langsung sama lu hari ini!", "senang": "Wah, asik banget sih! Gw ikut seneng dengernya, beneran deh, keren parah!", "ketawa": "[laughing] Aduh, lucu banget sumpah! Gw gak kuat, lu ada ada aja!", "sedih": "Yah, gw ikut sedih dengernya. Pasti berat banget ya buat lu, gw temenin di sini.", "kaget": "Hah, serius lu? Ya ampun, gw kaget banget, kok bisa gitu sih!", "jahil": "Hmm, masa sih? Gw jadi curiga nih, jangan jangan lu yang makan kuenya, hayo ngaku.", "mikir": "Hmm, bentar ya, gw pikirin dulu. Kayaknya sih ada cara yang lebih gampang.", "lembut": "Pelan pelan aja ya, gak usah buru buru. Lu udah hebat kok sampe sini.", "marah": "Ih, kesel banget gw dengernya! Kok ada sih orang yang tega kayak gitu!", "serius": "Oke, dengerin gw baik baik ya. Ini penting, jadi pelan pelan aja."}
+CONTOH_EN = {"en_netral": "Hey, I'm Neutral. I've been looking forward to talking with you, so what's on your mind today?", "en_senang": "Oh wow, that's amazing! I'm so happy for you, seriously, you totally earned it!"}
 RAGAM = {}   # rasa -> prompt suara buat model cepat
 def lidah():
     """Model suara cepat buat live dan bacain. Bobotnya buat pemakaian non komersial (CC BY-NC)."""
@@ -621,9 +622,20 @@ def siapin_ragam():
             if nilai > juara[0]: juara = (nilai, w, sr)
             if nilai > 0.82: break
         sf.write(f, juara[1], juara[2])
+    # rekaman khusus inggris tanpa niru rekaman indo, biar logatnya gak kebawa
+    for rasa, kata in CONTOH_EN.items():
+        f = os.path.join(rumah(), "ragam_" + rasa + ".wav"); berkas[rasa] = f
+        if os.path.exists(f): continue
+        juara = (-1, None, 0); rupa = re.sub("Indonesian", "American", RUPA[SUARA["nomor"]]) + ", native American English accent"
+        for _ in range(2):
+            w, sr = ngomong(kata, "cheerful and excited" if "senang" in rasa else "natural conversation", rupa, 20); t = os.path.join(rumah(), "coba.wav"); sf.write(t, w, sr)
+            nilai = SequenceMatcher(None, kata.lower(), dengar(t).lower()).ratio()
+            if nilai > juara[0]: juara = (nilai, w, sr)
+            if nilai > 0.9: break
+        sf.write(f, juara[1], juara[2])
     with ANTRI: ALAT.pop("suara", None); gc.collect(); torch.cuda.empty_cache()
     for rasa, f in berkas.items():
-        with ANTRI: RAGAM[rasa] = lidah().create_voice_clone_prompt(ref_audio=f, ref_text=re.sub(r"\[[^\]]*\]\s*", "", CONTOH[rasa]))
+        with ANTRI: RAGAM[rasa] = lidah().create_voice_clone_prompt(ref_audio=f, ref_text=re.sub(r"\[[^\]]*\]\s*", "", {**CONTOH, **CONTOH_EN}[rasa]))
     SUARA["siap"] = True
 def eja(t, en=False):
     """Angka dan satuan jadi kata, biar gak salah baca."""
@@ -637,7 +649,7 @@ def eja(t, en=False):
     return re.sub(r"\d{1,15}", lambda m: " " + kata(m[0]) + " ", t).replace("  ", " ").strip()
 def ngomong_cepat(teks, rasa="netral", en=False):
     teks = eja(teks, en)
-    p = SUARA.get("tiru_cepat") if SUARA["tiru"] else RAGAM.get(MIRIP.get(rasa, rasa)) or RAGAM.get("netral")
+    p = SUARA.get("tiru_cepat") if SUARA["tiru"] else RAGAM.get("en_senang" if rasa in ("senang", "ketawa", "kaget", "semangat", "jahil") else "en_netral") if en else RAGAM.get(MIRIP.get(rasa, rasa)) or RAGAM.get("netral")
     if p is None: return ngomong(teks, RASA[rasa], "", 6)
     for a, b in (("[laughing]", "[laughter]"), ("[Uhm]", "Hmm,"), ("[Shh]", "Sst,"), ("[Question-ei]", "[question-ei]"), ("[Surprise-wa]", "[surprise-wa]"), ("[Dissatisfaction-hnn]", "[dissatisfaction-hnn]")): teks = teks.replace(a, b)
     with ANTRI:
