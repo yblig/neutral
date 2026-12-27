@@ -603,6 +603,7 @@ def mulut():
     return v
 def ngomong(teks, gaya="natural, lively everyday conversation", pemeran="", langkah=8):
     """Satu potong ucapan. pemeran = deskripsi suara baru, kosong = suara Neutral atau suara yang ditiru."""
+    teks = eja(teks, bahasa_inggris([{"role": "user", "content": teks}]))
     with ANTRI:
         v = mulut(); ref = {} if pemeran else {"reference_wav_path": SUARA["tiru"] or SUARA["asli"]}
         with torch.inference_mode(): w = v.generate(text="(" + (pemeran + ", " if pemeran else "") + gaya + ")" + teks, cfg_value=2.0, inference_timesteps=langkah, **ref)
@@ -636,9 +637,20 @@ def siapin_ragam():
     with ANTRI: ALAT.pop("suara", None); gc.collect(); torch.cuda.empty_cache()
     for rasa, f in berkas.items():
         with ANTRI: RAGAM[rasa] = lidah().create_voice_clone_prompt(ref_audio=f, ref_text=re.sub(r"\[[^\]]*\]\s*", "", CONTOH[rasa]))
+def eja(t, en=False):
+    """Angka dan satuan jadi kata, biar gak salah baca."""
+    from num2words import num2words
+    kata = lambda n: num2words(int(n), lang="en" if en else "id")
+    t = re.sub(r"\b(112|110|119|911)\b", lambda m: " ".join(kata(d) for d in m[0]), t)
+    for a, b in (((r"%", " percent"), (r"\bkm/h\b", "kilometers per hour"), (r"°C", " degrees")) if en else ((r"%", " persen"), (r"\bkm/jam\b", "kilometer per jam"), (r"\bRp\.?\s?([\d.,]+)", r"\1 rupiah"), (r"°C", " derajat"))): t = re.sub(a, b, t)
+    t = re.sub(r"\b(\d{1,2}):(\d\d)\b", lambda m: kata(m[1]) + ("" if m[2] == "00" else " " + kata(m[2])), t)
+    t = re.sub(r"(?<=\d)[.,](?=\d{3}(\D|$))", "", t)
+    t = re.sub(r"(\d+)[.,](\d+)", lambda m: kata(m[1]) + (" point " if en else " koma ") + " ".join(kata(d) for d in m[2][:2]), t)
+    return re.sub(r"\d{1,15}", lambda m: " " + kata(m[0]) + " ", t).replace("  ", " ").strip()
 def ngomong_cepat(teks, rasa="netral", en=False):
     h = None if SUARA["tiru"] else sebelas(teks, rasa)
     if h: return h
+    teks = eja(teks, en)
     p = SUARA.get("tiru_cepat") if SUARA["tiru"] else RAGAM.get(MIRIP.get(rasa, rasa)) or RAGAM.get("netral")
     if p is None: return ngomong(teks, RASA[rasa], "", 6)
     for a, b in (("[laughing]", "[laughter]"), ("[Uhm]", "Hmm,"), ("[Shh]", "Sst,"), ("[Question-ei]", "[question-ei]"), ("[Surprise-wa]", "[surprise-wa]"), ("[Dissatisfaction-hnn]", "[dissatisfaction-hnn]")): teks = teks.replace(a, b)
