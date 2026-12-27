@@ -29,7 +29,7 @@ PAGAR = chr(96) * 3
 PERLU = re.compile(r"\b(cari|cariin|search|googling|hari ini|sekarang|terbaru|terkini|kemarin|kemaren|tadi malam|besok|berita|harga|kurs|cuaca|skor|jadwal|rilis|update|viral|siapa presiden|siapa yang menang|juara|202[4-9])\b", re.I)
 GAMBAR = re.compile(r"\b(gambar|gambarnya|foto|fotonya|images?|pictures?|photos?|referensi|refrensi|kayak gimana bentuk\w*)\b", re.I)
 BIKIN = re.compile(r"\b(bikin|bikinin|buat|buatin|buatkan|bikinkan|create|make)\b.*\b(web|website|html|halaman|landing|situs)\b", re.I | re.S)
-UBAH = re.compile(r"\b(ganti|ubah|tambah|tambahin|hapus|benerin|perbaiki|warna|gedein|kecilin|bikin|jadiin|change|add|remove|fix|bigger|smaller|colou?r)\b", re.I)
+UBAH = re.compile(r"\b(lebih|kurang|bagusin|perbagus|kerenin|rapiin|improve|update|better|nicer|animasi\w*|animate|ganti|ubah|tambah|tambahin|hapus|benerin|perbaiki|warna|gedein|kecilin|bikin|jadiin|change|add|remove|fix|bigger|smaller|colou?r)\b", re.I)
 ALAMAT = re.compile(r"(https?://[^\s<>\"']+|\b(?:[a-z0-9-]+\.)+(?:com|id|org|net|io|dev|app|ai|gov|edu|co)\b(?:/[^\s<>\"']*)?)", re.I)
 NOMOR = re.compile(r"\b(?:klik|buka|pilih|click|open)\s+(?:link\s+|number\s+|the\s+|nomor\s+|no\.?\s+|yang\s+)*(\d{1,2})\b", re.I)
 
@@ -435,6 +435,7 @@ def jalan(id, pesan, opsi, berkas):
                 if k["gambar"] or k["peta"]: k["teks"] = re.sub(r"!?\[[^\]]*\](\([^)]*\)?)?|https?://\S+", "", k["teks"]).strip()
             t.join()
             if err: raise RuntimeError(err[0])
+            if not mt and re.search(PAGAR + r"html\s*\n.*</html>", k["teks"], re.S | re.I): k["mode"] = "web"
             if mt: k["konteks"] = "\n\n[Isi file gambar] Yang keliatan: " + k["teks"][:1200]
             if not k["teks"].strip() and not k["stop"]: k["gagal"] = "Kelamaan mikir, jawabannya gak keluar. Coba pake Neutral Kilat."
     except Exception as e: k["gagal"] = "Error: " + str(e)[:300]
