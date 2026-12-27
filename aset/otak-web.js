@@ -46,7 +46,7 @@ function inggris(pesan) {
     const w = p.content.toLowerCase().match(/[a-z']+/g) || [], e = w.filter((x) => KATA_EN.has(x)).length, i = w.filter((x) => KATA_ID.has(x)).length;
     if (e > i * 2) return true; if (i) return false;
   }
-  return false;
+  try { return (JSON.parse(localStorage.neutral || '{}').bahasa || 'en') === 'en'; } catch { return true; }
 }
 // Nyatuin html, css, js dari pesan user jadi satu halaman buat dipreview.
 const PAGAR = '`'.repeat(3);
@@ -136,4 +136,4 @@ window.NEUTRAL = async (n, a) => {
   if (n === 'neutral.cek') return { ...kerja[a[0]] };
   return { ok: false };
 };
-if (!OTAK_URL) { document.documentElement.classList.add('tidur'); window.CATATAN = 'Otak gedenya lagi tidur, jadi belum bisa ngobrol bebas'; window.SARAN = ['Cuaca di Denpasar', 'Lokasi Tanah Lot di peta', 'Grafik penjualan Senin 10, Selasa 25, Rabu 18', '100 usd ke rupiah', 'Jam berapa di Tokyo', 'Bikin QR https://yblig.github.io/neutral']; }
+if (!OTAK_URL) { document.documentElement.classList.add('tidur'); window.CATATAN = 'Otak gedenya lagi tidur, jadi belum bisa ngobrol bebas'; }

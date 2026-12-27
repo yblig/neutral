@@ -1,17 +1,11 @@
 # Neutral
 
-AI temen ngobrol berbahasa Indonesia santai.
+AI temen ngobrol yang bisa ngomong, liat, denger, nyari di web, dan bikin web.
 
-- **Web:** https://yblig.github.io/neutral/
-- **Latih dan coba otak lengkapnya (GPU gratis):** [buka di Colab](https://colab.research.google.com/github/yblig/neutral/blob/main/Neutral.ipynb), terus pilih Run all
+- **Web:** https://yblig.github.io/neutral/ (40 fitur jalan langsung di browser, ketik `/fitur` atau `/features`)
+- **Versi lengkap:** buka `Neutral.ipynb` di Colab dengan GPU T4, terus Run all
+- **Tampilan:** `otak/ui.html`, lalu `python bangun.py`
+- **Otak:** `otak/neutral_otak.py`, data latihannya `otak/neutral-data.jsonl`
 
-| Folder | Isi |
-|---|---|
-| `otak/neutral_otak.py` | otaknya: search, buka web, peta, baca file, bikin web |
-| `otak/ui.html` | tampilan chat, dipake di Colab dan web |
-| `otak/neutral-data.jsonl` | data training |
-| `aset/otak-web.js` | fitur yang jalan di browser tanpa GPU |
-
-Abis ngubah `otak/ui.html`, jalanin `python bangun.py` buat bikin ulang `index.html`.
-
-Dilatih dari Qwen3 4B (Apache 2.0). Mata: Qwen3-VL 4B. Telinga: Whisper large v3 turbo. Pembuat QR: qrcode-generator (MIT).
+Model yang dipake: Qwen3 4B dan Qwen3 VL 4B (Apache 2.0), Whisper large v3 turbo (MIT), VoxCPM2 (Apache 2.0), dan OmniVoice. Bobot OmniVoice CC BY-NC, jadi **gak boleh buat komersial**. Kalo mau jualan, ganti dulu bagian `lidah()`.
+Efek suara dari earshot. Tiru suara cuma buat suara sendiri atau yang orangnya udah ngizinin.

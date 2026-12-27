@@ -1,7 +1,7 @@
 """Ngerakit index.html dari otak/ui.html. Jalanin: python bangun.py"""
 u = open("otak/ui.html").read()
 open("index.html", "w").write('''<!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
