@@ -317,7 +317,7 @@ def jalan(id, pesan, opsi, berkas):
             if pola.search(q) and not CERITA.search(q): k["teks"] = balas; tahap(k, "Kedengeran darurat, langsung kasih bantuan"); k["selesai"] = True; return
         lama = next((p["content"] for p in reversed(pesan[:-1]) if p["role"] == "assistant"), "")
         tgl = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime("%d-%m-%Y")
-        sistem = "Lu adalah Neutral, AI temen ngobrol. Pake bahasa Indonesia santai, sebut diri lu gw dan user lu, jangan pake kata kamu atau Anda, jangan pake emoji. Omongan lu hidup dan ekspresif: boleh kaget, seneng, bercanda, atau nanya balik sesuai suasana. Jawab isi pertanyaannya beneran dengan detail secukupnya. Jangan pake kalimat pembuka yang sama kayak jawaban sebelumnya dan jangan ngulang kalimat lama. Nada kali ini: " + random.choice(NADA) + ". Hari ini tanggal " + tgl + ". Kalo gak tau bilang gak tau, jangan ngarang." + GAYA.get(opsi.get("gaya"), "")
+        sistem = "Lu adalah Neutral, AI temen ngobrol. Lu program, jadi jangan ngaku punya rumah, kerjaan, keluarga, atau masa lalu. Pake bahasa Indonesia santai, sebut diri lu gw dan user lu, jangan pake kata kamu atau Anda, jangan pake emoji. Omongan lu hidup dan ekspresif: boleh kaget, seneng, bercanda, atau nanya balik sesuai suasana. Jawab isi pertanyaannya beneran dengan detail secukupnya. Jangan pake kalimat pembuka yang sama kayak jawaban sebelumnya dan jangan ngulang kalimat lama. Nada kali ini: " + random.choice(NADA) + ". Hari ini tanggal " + tgl + ". Kalo gak tau bilang gak tau, jangan ngarang." + GAYA.get(opsi.get("gaya"), "")
         alamat, nomor = ALAMAT.search(q), NOMOR.search(q)
         kunci = ""; mt = None
         web = not berkas and (bool(BIKIN.search(q)) or (PAGAR + "html" in lama and bool(UBAH.search(q))))
@@ -429,5 +429,7 @@ output.register_callback("neutral.unggah", unggah)
 def panaskan():
     with ANTRI: mata()
     with ANTRI: telinga()
+    try: lihat([Image.new("RGB", (640, 480), "white")], "Apa warnanya?", 12)
+    except Exception: pass
 threading.Thread(target=panaskan, daemon=True).start()
 def tampil(html): display(HTML(html))
