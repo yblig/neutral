@@ -113,11 +113,11 @@ def alat_cepat(q, k):
     l = q.lower()
     if re.search(r"\bqr\b", l):
         t = re.sub(r"(?i)\b(tolong|bikinin|bikin|buatin|buat|kode|code|qr|dong|untuk|dari|isinya|isi|link|teks)\b:?", " ", q); t = " ".join(t.split())
-        if not t: return "User minta QR tapi belum bilang isinya. Tanya isinya mau link atau teks apa."
-        tahap(k, "Bikin kode QR"); k["tempel"] = jadi_gambar(qrcode.make(t[:800]).get_image()); return "Kode QR berisi '%s' udah jadi dan ditempel otomatis." % t[:200]
+        if not t: return "Boleh, mau diisi link atau teks apa?"
+        tahap(k, "Bikin kode QR"); k["tempel"] = jadi_gambar(qrcode.make(t[:800]).get_image()); return random.choice(["Nih QR nya, tinggal di scan.", "Jadi! QR buat %s udah siap." % t[:80], "Beres, ini QR nya."])
     if re.search(r"\b(grafik|chart|diagram)\b", l):
         d = re.findall(r"([A-Za-z][A-Za-z ]{0,18}?|\b(?:19|20)\d\d)\s*[:=]?\s+(\d[\d.]*(?:,\d+)?)(?=\s*(?:[,;]|dan\b|$|\n|juta|ribu|%))", re.sub(r"(?i)^.*?\b(grafik|chart|diagram)\b( (batang|garis|lingkaran|pie))?( \w+)??(?= [A-Z0-9])", "", q))
-        if len(d) < 2: return "User minta grafik tapi angkanya belum lengkap. Minta data kayak: Senin 10, Selasa 25."
+        if len(d) < 2: return "Kasih gw datanya dulu, contohnya: grafik penjualan Senin 10, Selasa 25, Rabu 18."
         n = [a.strip() for a, _ in d][:20]; n[0] = n[0].split()[-1] if " " in n[0] and all(" " not in x for x in n[1:]) else n[0]; v = [float(ke_angka(b)) for _, b in d][:20]; tahap(k, "Gambar grafik")
         with plt.rc_context({"axes.facecolor": "#0C0A18", "figure.facecolor": "#0C0A18", "text.color": "#ECE9FF", "xtick.color": "#CFCAE8", "ytick.color": "#CFCAE8", "font.size": 12}):
             f, a = plt.subplots(figsize=(8, 4.6), dpi=130)
@@ -129,7 +129,7 @@ def alat_cepat(q, k):
                 a.set_ylim(min(0, min(v)), max(v) * 1.15 or 1); a.set_yticks([]); [x.set_visible(False) for x in a.spines.values()]
             f.tight_layout(); b = io.BytesIO(); f.savefig(b, format="png"); plt.close(f)
         k["tempel"] = "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
-        return "Grafiknya udah jadi dan ditempel otomatis. Datanya: " + ", ".join("%s %s" % (a, angka(b)) for a, b in zip(n, v)) + ". Yang paling tinggi %s, paling rendah %s." % (n[v.index(max(v))], n[v.index(min(v))])
+        return random.choice(["Nih grafiknya.", "Jadi juga grafiknya!", "Udah gw gambarin."]) + " Paling tinggi **%s**, paling rendah **%s**." % (n[v.index(max(v))], n[v.index(min(v))])
     u = [(m.start(), UANG[m[1]]) for m in re.finditer(r"\b(" + "|".join(UANG) + r")\b", l)]
     m = re.search(r"\d[\d.]*(?:,\d+)?", l)
     if u and (re.search(r"\bkurs\b", l) or (m and (len(set(x for _, x in u)) > 1 or re.search(r"\b(berapa|jadi)\b", l)) and not re.search(r"\b(beli|harga|gaji|modal|untung)\b", l))):
@@ -137,25 +137,25 @@ def alat_cepat(q, k):
         n *= 1e6 if re.search(r"\d\s*(juta|jt)\b", l) else 1e3 if re.search(r"\d\s*(ribu|rb)\b", l) else 1
         tahap(k, "Cek kurs " + dari + " ke " + ke); d = requests.get("https://open.er-api.com/v6/latest/" + dari, timeout=10).json()
         k["sumber"] = [{"judul": "ExchangeRate-API", "url": "https://www.exchangerate-api.com"}]
-        return "Kurs (update %s): %s %s = %s %s. Itu kurs tengah, kurs bank bisa beda dikit. [1]" % (d["time_last_update_utc"][:16], angka(n), dari, angka(round(n * d["rates"][ke], 2)), ke)
+        return "**%s %s** itu sekitar **%s %s**. Itu kurs tengah, di bank bisa beda dikit. [1]" % (angka(n), dari, angka(round(n * d["rates"][ke], 2)), ke)
     if re.search(r"\b(cuaca|suhu|prakiraan)\b|\bhujan\b.*\b(gak|ga|nggak|besok|hari ini|nanti)\b", l):
         n = nama_tempat(q)
-        if not n: return "User nanya cuaca tapi belum bilang kotanya. Tanya kotanya di mana."
+        if not n: return "Cuaca di kota mana nih?"
         tahap(k, "Cek cuaca " + n); g = koordinat(n)
-        if not g: return "Kota %s gak ketemu. Minta nama kota yang lebih jelas." % n
+        if not g: return "Gw gak nemu kota %s. Coba tulis nama kotanya aja." % n
         d = requests.get("https://api.open-meteo.com/v1/forecast", params={"latitude": g["latitude"], "longitude": g["longitude"], "current": "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m", "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max", "timezone": "auto", "forecast_days": 3}, timeout=10).json()
         c, h = d["current"], d["daily"]; k["sumber"] = [{"judul": "Open-Meteo", "url": "https://open-meteo.com"}]
-        return "Cuaca %s, %s sekarang: %s, %s derajat, kelembapan %s persen, angin %s km/jam. " % (g["name"], g.get("country", ""), LANGIT.get(c["weather_code"], "berawan"), c["temperature_2m"], c["relative_humidity_2m"], c["wind_speed_10m"]) + " ".join("%s: %s, %s sampai %s derajat, peluang hujan %s persen." % (("Hari ini", "Besok", "Lusa")[i], LANGIT.get(h["weather_code"][i], "berawan"), h["temperature_2m_min"][i], h["temperature_2m_max"][i], h["precipitation_probability_max"][i]) for i in range(3)) + " [1]"
+        return "%s lagi **%s**, %s derajat, kelembapan %s%%, angin %s km/jam. [1]\n\n" % (g["name"], LANGIT.get(c["weather_code"], "berawan"), c["temperature_2m"], c["relative_humidity_2m"], c["wind_speed_10m"]) + "\n".join("- %s: %s, %s sampai %s derajat, peluang hujan %s%%" % (("Hari ini", "Besok", "Lusa")[i], LANGIT.get(h["weather_code"][i], "berawan"), h["temperature_2m_min"][i], h["temperature_2m_max"][i], h["precipitation_probability_max"][i]) for i in range(3)) + ("\n\nBawa payung ya." if h["precipitation_probability_max"][0] > 60 else "")
     if len(q) < 70 and re.search(r"\bjam berapa\W*$|\bjam berapa (sekarang|ini|di)\b|\bsekarang jam berapa|\b(hari|tanggal) (apa|berapa) (sekarang|ini)|\b(sekarang|hari ini) (hari|tanggal)", l):
         n = nama_tempat(q) if re.search(r"\bdi \w", l) else ""; g = koordinat(n) if n else None
         z = ZoneInfo(g["timezone"]) if g else ZoneInfo("Asia/Makassar"); t = datetime.datetime.now(z); tahap(k, "Liat jam")
-        return "Sekarang di %s: hari %s, %s, jam %s." % (g["name"] if g else "zona WITA", ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"][t.weekday()], t.strftime("%d-%m-%Y"), t.strftime("%H:%M"))
+        return "Sekarang di %s hari %s, %s, jam **%s**." % (g["name"] if g else "zona WITA", ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"][t.weekday()], t.strftime("%d-%m-%Y"), t.strftime("%H:%M"))
     e = re.sub(r"\s*(berapa|hasilnya|sama dengan|[=?])+\s*", " ", re.sub(r"^\s*(berapa|hitung(in)?|itung(in)?|hasil(nya)?)\s+", "", l)).strip()
     e = re.sub(r"(\d[\d.,]*)\s*(persen|%)\s*dari\s*(\d[\d.,]*)", r"\1/100*\3", e)
     for a, b in ((r"\bpangkat\b|\^", "**"), (r"\bkali\b|(?<=[\d)\s])x(?=[\s\d(])|\u00d7", "*"), (r"\bbagi\b|\s:\s|\u00f7", "/"), (r"\b(tambah|plus)\b", "+"), (r"\b(kurang|minus)\b", "-")): e = re.sub(a, b, e)
     if not re.search(r"\d-\d+-\d", e) and re.fullmatch(r"[\d\s+\-*/().,%]+", e) and re.search(r"\d\s*[+\-*/%]+\s*[\d(]", e):
-        try: v = hitung(ke_angka(e)); tahap(k, "Ngitung"); return "Hasil hitungan pasti: %s = %s." % (e, angka(round(v, 6) if isinstance(v, float) else v))
-        except ZeroDivisionError: return "Hitungannya bagi nol, jadi gak ada hasilnya."
+        try: v = hitung(ke_angka(e)); tahap(k, "Ngitung"); return random.choice(["Hasilnya", "Itu", "Dapetnya"]) + " **%s**." % (angka(round(v, 6) if isinstance(v, float) else v))
+        except ZeroDivisionError: return "Itu dibagi nol, jadi gak ada hasilnya."
         except Exception: return None
     return None
 
@@ -230,7 +230,11 @@ def mata():
     from transformers import AutoProcessor, AutoModelForImageTextToText
     if "mata" not in ALAT:
         n = "unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit"
-        ALAT["mata"] = (AutoProcessor.from_pretrained(n), AutoModelForImageTextToText.from_pretrained(n, device_map={"": 0}).eval())
+        try:
+            from unsloth import FastVisionModel
+            mt, pr = FastVisionModel.from_pretrained(n, load_in_4bit=True); FastVisionModel.for_inference(mt)
+        except Exception: pr, mt = AutoProcessor.from_pretrained(n), AutoModelForImageTextToText.from_pretrained(n, device_map={"": 0}).eval()
+        ALAT["mata"] = (pr, mt)
     return ALAT["mata"]
 
 def telinga():
@@ -264,7 +268,7 @@ def pilih_isi(t, q, batas=9000):
 def foto(f):
     try: g = ImageOps.exif_transpose(Image.open(f["path"])).convert("RGB")
     except Exception: return None
-    g.thumbnail((1280, 1280)); return g
+    g.thumbnail((896, 896)); return g
 
 def baca_berkas(f, q):
     p = f["path"]; kepala = open(p, "rb").read(8)
@@ -313,7 +317,7 @@ def jalan(id, pesan, opsi, berkas):
             if pola.search(q) and not CERITA.search(q): k["teks"] = balas; tahap(k, "Kedengeran darurat, langsung kasih bantuan"); k["selesai"] = True; return
         lama = next((p["content"] for p in reversed(pesan[:-1]) if p["role"] == "assistant"), "")
         tgl = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime("%d-%m-%Y")
-        sistem = "Lu adalah Neutral, AI temen ngobrol. Pake bahasa Indonesia santai, sebut diri lu gw dan user lu. Omongan lu hidup dan ekspresif: boleh kaget, seneng, bercanda, atau nanya balik sesuai suasana. Jawab isi pertanyaannya beneran dengan detail secukupnya. Jangan pake kalimat pembuka yang sama kayak jawaban sebelumnya dan jangan ngulang kalimat lama. Nada kali ini: " + random.choice(NADA) + ". Hari ini tanggal " + tgl + ". Kalo gak tau bilang gak tau, jangan ngarang." + GAYA.get(opsi.get("gaya"), "")
+        sistem = "Lu adalah Neutral, AI temen ngobrol. Pake bahasa Indonesia santai, sebut diri lu gw dan user lu, jangan pake kata kamu atau Anda, jangan pake emoji. Omongan lu hidup dan ekspresif: boleh kaget, seneng, bercanda, atau nanya balik sesuai suasana. Jawab isi pertanyaannya beneran dengan detail secukupnya. Jangan pake kalimat pembuka yang sama kayak jawaban sebelumnya dan jangan ngulang kalimat lama. Nada kali ini: " + random.choice(NADA) + ". Hari ini tanggal " + tgl + ". Kalo gak tau bilang gak tau, jangan ngarang." + GAYA.get(opsi.get("gaya"), "")
         alamat, nomor = ALAMAT.search(q), NOMOR.search(q)
         kunci = ""; mt = None
         web = not berkas and (bool(BIKIN.search(q)) or (PAGAR + "html" in lama and bool(UBAH.search(q))))
@@ -322,12 +326,12 @@ def jalan(id, pesan, opsi, berkas):
         cepat = None
         if not berkas and not web and not foto2 and not alamat:
             try: cepat = alat_cepat(q, k)
-            except Exception as e: cepat = "Alatnya lagi gangguan (%s). Bilang apa adanya dan suruh coba lagi." % type(e).__name__
+            except Exception as e: cepat = "Datanya lagi gak bisa diambil, coba lagi bentar ya."
         if foto2 and all(foto2):
             nama = ", ".join(UNGGAH[b]["nama"] for b in berkas[:3]); tahap(k, "Liat " + (nama or "gambar yang tadi")); FOTO[k["obrolan"]] = foto2; mt = "mata"
             sistem += " User ngirim gambar. Liat baik baik, jawab yang ditanya duluan, sebut detail yang beneran keliatan dan baca tulisannya. Kalo gak yakin bilang gak yakin, jangan ngarang nama." + (" User udah nyoret gambarnya pake garis merah: fokus ke yang ada di dalam atau di bawah coretan merah itu, coretannya bukan bagian gambar." if "ditandai" in nama else "")
         elif cepat:
-            sistem += "\n\nData pasti buat jawaban ini, pake angkanya persis, jangan diubah: " + cepat
+            k["teks"] = cepat; k["selesai"] = True; return
         elif berkas:
             for b in berkas[:3]:
                 f = UNGGAH[b]; tahap(k, "Baca file " + f["nama"])
@@ -388,7 +392,7 @@ def jalan(id, pesan, opsi, berkas):
             def gen():
                 try:
                     with (model.disable_adapter() if alat and not mt else contextlib.nullcontext()):
-                        otak.generate(**i, streamer=st, stopping_criteria=StoppingCriteriaList([Henti()]), max_new_tokens=3000 if web or nalar else 500, do_sample=True, temperature=0.6 if web else 0.7 if alat else 0.95, top_p=0.8 if web else 0.95, repetition_penalty=1.0 if web else 1.08)
+                        otak.generate(**i, streamer=st, stopping_criteria=StoppingCriteriaList([Henti()]), max_new_tokens=3000 if web else 260 if mt else 3000 if nalar else 500, do_sample=True, temperature=0.6 if web else 0.6 if alat else 0.8, top_p=0.8 if web else 0.95, repetition_penalty=1.0 if web else 1.08)
                 except Exception as e: err.append(str(e)); st.end()
             t = threading.Thread(target=gen); t.start()
             mentah = ""
@@ -396,7 +400,8 @@ def jalan(id, pesan, opsi, berkas):
                 mentah += potong
                 k["teks"] = mentah if web or mt or not nalar else mentah.split("</think>", 1)[1].lstrip() if "</think>" in mentah else ""
                 if nalar and not web and not mt: k["pikiran"] = mentah.split("</think>", 1)[0].replace("<think>", "").strip()[-700:]
-                if k["gambar"]: k["teks"] = re.sub(r"!?\[[^\]]*\](\([^)]*\)?)?|https?://\S+", "", k["teks"]).strip()
+                if not web: k["teks"] = re.sub(r"!\[[^\]]*\](\([^)]*\)?)?", "", k["teks"])
+                if k["gambar"] or k["peta"]: k["teks"] = re.sub(r"!?\[[^\]]*\](\([^)]*\)?)?|https?://\S+", "", k["teks"]).strip()
             t.join()
             if err: raise RuntimeError(err[0])
             if mt: k["konteks"] = "\n\n[Isi file gambar] Yang keliatan: " + k["teks"][:1200]
