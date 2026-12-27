@@ -63,7 +63,7 @@
 <div id="bk"></div>
 <div id="bar"><input id="pilih" type="file" multiple hidden accept="image/*,video/*,audio/*,.pdf,.txt,.md,.csv,.json,.html,.js,.py"><button id="plus" aria-label="Tambah file" title="Tambah file">+</button><div class="kt"><div class="cm" aria-hidden="true"></div><textarea id="q" rows="1" aria-label="Pesan" placeholder="Tulis pesan"></textarea><i class="cr"></i></div><select id="mod" aria-label="Model"><option value="kilat">Kilat 1</option><option value="nalar">Nalar 1</option></select><button id="go"></button></div>
 <div class="pn" id="kiri" aria-label="Riwayat"></div>
-<div class="pn" id="kanan" aria-label="Setelan"><label>Tema<select id="tema"><option value="ungu">Ungu</option><option value="biru">Biru</option><option value="hijau">Hijau</option><option value="terang">Terang</option></select></label><label>Ukuran huruf<input id="uk" type="range" min="11" max="18" value="13"></label><label>Gaya jawaban<select id="gaya"><option value="santai">Santai</option><option value="sopan">Sopan</option><option value="singkat">Singkat</option><option value="detail">Detail</option></select></label><div class="sv"><span>Suara Neutral</span><p id="svk"></p><button id="svr"></button></div><button id="simpan">Simpan obrolan</button></div>
+<div class="pn" id="kanan" aria-label="Setelan"><label>Tema<select id="tema"><option value="ungu">Ungu</option><option value="biru">Biru</option><option value="hijau">Hijau</option><option value="terang">Terang</option></select></label><label>Ukuran huruf<input id="uk" type="range" min="11" max="18" value="13"></label><label>Gaya jawaban<select id="gaya"><option value="santai">Santai</option><option value="sopan">Sopan</option><option value="singkat">Singkat</option><option value="detail">Detail</option></select></label><div class="sv"><span>Suara Neutral</span><p id="svk"></p><select id="svp" aria-label="Pilih suara"><option value="0">Hangat dan ceria</option><option value="1">Lembut dan kalem</option><option value="2">Rame dan jahil</option><option value="3">Rendah dan santai</option></select><button id="svr"></button></div><button id="simpan">Simpan obrolan</button></div>
 <div id="jatuh" hidden>Lepasin filenya di sini</div>
 </div>
 <script>
@@ -254,7 +254,9 @@ async function unggahBlob(bl,nama){
   return id}
 /* tiru suara */
 function status(tiru){I('svk').textContent=WEB?'Bisa ditiru kalo otaknya udah nyala':tiru?'Lagi pake suara rekaman lu':'Suara bawaan';I('svr').textContent=tiru?'Balik ke suara bawaan':'Rekam suara';I('svr').disabled=WEB;I('svr').onclick=tiru?function(){panggil('neutral.lepas_suara',[]);status(false)}:tiruSuara}
-status(false);
+status(false);I('svp').disabled=WEB;
+I('svp').onchange=async function(){var p=I('svp'),a=I('svk');p.disabled=true;a.textContent='Lagi nyiapin suaranya, bisa semenit lebih';
+  try{var r=await panggil('neutral.pilih_suara',[p.value]),d;if(!r.id){a.textContent=r.pesan;p.disabled=false;return}do{await tunggu(700);d=await panggil('neutral.cek_live',[r.id,0])}while(!d.selesai);if(d.gagal)a.textContent=d.gagal;else{status(false);new Audio(d.audio).play().catch(function(){})}}catch(e){a.textContent='Gagal, coba lagi.'}p.disabled=false};
 function tiruSuara(){
   I('kanan').classList.remove('on');
   var o=el('div');o.id='rek';o.setAttribute('role','dialog');o.setAttribute('aria-label','Rekam suara');

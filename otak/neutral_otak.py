@@ -549,43 +549,21 @@ def cek(id, n):
 
 # ---- Suara: ngomong ekspresif, efek suara, tiru suara, mode live ----
 import gc, json as _json, soundfile as sf
-SUARA = {"tiru": "", "asli": ""}; RUMAH = os.path.expanduser("~/neutral_suara"); os.makedirs(RUMAH, exist_ok=True)
+SUARA = {"tiru": "", "asli": "", "nomor": 0, "siap": False}; RUMAH = os.path.expanduser("~/neutral_suara_cewek")
+def rumah():
+    d = os.path.join(RUMAH, str(SUARA["nomor"])); os.makedirs(d, exist_ok=True); return d
 LEDAK = {w: k for k, v in {"laughing": ["laugh", "laughing", "laughter", "laughs", "ketawa", "ngakak", "tertawa", "haha", "chuckle", "giggle"], "sigh": ["sigh", "sighs", "hela napas", "napas panjang"], "Uhm": ["uhm", "um", "hmm"], "Shh": ["shh", "sst", "ssst"], "Question-ei": ["hah", "huh", "eh"], "Surprise-wa": ["wow", "wah", "gasp"], "Dissatisfaction-hnn": ["hmph", "ngambek"]}.items() for w in v}
 RASA = {"senang": "cheerful, bright and smiling", "ketawa": "bursting with laughter, playful", "sedih": "sad, soft and trembling", "marah": "angry, sharp and intense", "kaget": "shocked, high energy", "jahil": "teasing, mischievous grin", "mikir": "thoughtful, slower pace", "bisik": "whispering, very close and breathy", "takut": "scared, shaky breath", "semangat": "hyped, energetic and fast", "lembut": "gentle, warm and calm", "serius": "calm, serious and clear", "ngantuk": "sleepy, slow, yawning", "netral": "natural, lively everyday conversation"}
 RASA_LAIN = {"happy": "senang", "bahagia": "senang", "sad": "sedih", "nangis": "sedih", "crying": "sedih", "angry": "marah", "surprised": "kaget", "shocked": "kaget", "whisper": "bisik", "whispering": "bisik", "bisik bisik": "bisik", "scared": "takut", "excited": "semangat", "gentle": "lembut", "calm": "lembut", "serious": "serius", "sleepy": "ngantuk", "teasing": "jahil", "playful": "jahil", "thinking": "mikir", "neutral": "netral"}
 
-def ambil_kunci(n):
-    """Kunci dari menu Secrets (ikon kunci) di Colab. Gak pernah ditampilin atau disimpen."""
-    try:
-        from google.colab import userdata
-        return (userdata.get(n) or "").strip()
-    except Exception: return ""
-KUNCI11 = ambil_kunci("ELEVENLABS_API_KEY"); SEBELAS = {"suara": ambil_kunci("ELEVENLABS_VOICE") if KUNCI11 else "", "mati": ""}
-RASA11 = {"senang": "[happy]", "ketawa": "[laughs]", "sedih": "[sad]", "marah": "[angry]", "kaget": "[surprised]", "jahil": "[mischievously]", "mikir": "[thoughtful]", "bisik": "[whispers]", "takut": "[scared]", "semangat": "[excited]", "lembut": "[gently]", "serius": "[serious]", "ngantuk": "[sleepy]", "netral": ""}
-def sebelas(teks, rasa="netral"):
-    """ElevenLabs v3. Balikin None kalo gak ada kunci atau kuotanya abis, biar pindah ke suara lokal."""
-    if not KUNCI11 or SEBELAS["mati"]: return None
-    kepala = {"xi-api-key": KUNCI11}
-    try:
-        if not SEBELAS["suara"]:
-            r = requests.get("https://api.elevenlabs.io/v1/voices", headers=kepala, timeout=15); r.raise_for_status(); v = r.json()["voices"]
-            v = [x for x in v if x.get("category") == "premade"] or v
-            SEBELAS["suara"] = next((x for x in v if (x.get("labels") or {}).get("gender") == "male" and (x.get("labels") or {}).get("age") == "young"), v[0])["voice_id"]
-        for a, b in (("[laughing]", "[laughs]"), ("[sigh]", "[sighs]"), ("[Uhm]", "Hmm..."), ("[Shh]", "Ssst..."), ("[Question-ei]", "Hah?"), ("[Surprise-wa]", "[gasps]"), ("[Dissatisfaction-hnn]", "Hmph!")): teks = teks.replace(a, b)
-        r = requests.post("https://api.elevenlabs.io/v1/text-to-speech/" + SEBELAS["suara"], params={"output_format": "mp3_44100_128"}, headers=kepala, json={"text": (RASA11[rasa] + " " + teks).strip(), "model_id": "eleven_v3"}, timeout=60)
-        if r.status_code != 200:
-            if r.status_code in (401, 402, 403, 429): SEBELAS["mati"] = "ElevenLabs nolak (kode %d), jadi pindah ke suara lokal." % r.status_code; print(SEBELAS["mati"])
-            return None
-        b = subprocess.run(["ffmpeg", "-v", "error", "-i", "-", "-f", "f32le", "-ac", "1", "-ar", "44100", "-"], input=r.content, capture_output=True).stdout
-        return (np.frombuffer(b, np.float32).copy(), 44100) if len(b) > 4000 else None
-    except Exception: return None
+RUPA = ["A young Indonesian woman in her early twenties, warm bright voice, friendly, close studio microphone, clean natural recording", "A young Indonesian woman, soft gentle and slightly breathy voice, calm and caring, close studio microphone, clean natural recording", "A cheerful Indonesian woman, lively higher voice, playful podcast host, close studio microphone, clean natural recording", "An Indonesian woman in her late twenties, lower smooth and confident voice, relaxed storyteller, close studio microphone, clean natural recording"]
 def longgar(butuh, buang):
     """Kosongin memori GPU kalo model berikutnya gak muat."""
     if torch.cuda.mem_get_info()[0] + torch.cuda.memory_reserved() - torch.cuda.memory_allocated() < butuh * 1e9:
         ALAT.pop(buang, None); gc.collect(); torch.cuda.empty_cache()
 def mulut():
     if "suara" not in ALAT:
-        longgar(6.5, "mata")
+        longgar(6.5, "mata"); longgar(6.5, "lidah")
         os.environ["TORCHDYNAMO_DISABLE"] = "1"
         from voxcpm import VoxCPM
         L = torch.nn.Linear; lama, isi0 = L.__init__, L.reset_parameters   # langsung bf16 di GPU, biar RAM Colab gak jebol
@@ -596,10 +574,16 @@ def mulut():
         gc.collect(); torch.cuda.empty_cache()
     v = ALAT["suara"]
     if not SUARA["asli"]:
-        f = os.path.join(RUMAH, "suara_neutral.wav")
-        torch.manual_seed(7)
-        w = v.generate(text="(A young Indonesian man in his early twenties, warm, clear, friendly, natural studio recording)Halo, gw Neutral. Seneng banget akhirnya bisa ngobrol langsung sama lu hari ini!", cfg_value=2.0, inference_timesteps=20)
-        sf.write(f, w, v.tts_model.sample_rate); SUARA["asli"] = f
+        # suara dasar: ambil beberapa rekaman, pilih yang omongannya paling jelas
+        from difflib import SequenceMatcher
+        f = os.path.join(rumah(), "suara_neutral.wav"); juara = -1
+        for benih in range(3):
+            torch.manual_seed(11 + 37 * benih + SUARA["nomor"]); t = f + ".coba.wav"
+            with torch.inference_mode(): w = v.generate(text="(" + RUPA[SUARA["nomor"]] + ")" + CONTOH["netral"], cfg_value=2.0, inference_timesteps=25)
+            sf.write(t, w, v.tts_model.sample_rate); n = SequenceMatcher(None, CONTOH["netral"].lower(), telinga()(t, generate_kwargs={"language": "indonesian"})["text"].lower()).ratio()
+            if n > juara: juara = n; os.replace(t, f)
+            if juara > 0.82: break
+        SUARA["asli"] = f
     return v
 def ngomong(teks, gaya="natural, lively everyday conversation", pemeran="", langkah=8):
     """Satu potong ucapan. pemeran = deskripsi suara baru, kosong = suara Neutral atau suara yang ditiru."""
@@ -620,23 +604,27 @@ def lidah():
 MIRIP = {"jahil": "senang", "semangat": "senang", "marah": "kaget", "takut": "sedih", "lembut": "netral", "mikir": "netral", "serius": "netral", "bisik": "netral", "ngantuk": "netral"}
 def siapin_ragam():
     """Rekam suara Neutral di beberapa emosi sekali aja, terus ditiru model cepat pas live."""
-    if KUNCI11 and not SEBELAS["mati"]: return
     from difflib import SequenceMatcher
-    berkas = {}
+    berkas = {}; SUARA["siap"] = False; f = os.path.join(rumah(), "suara_neutral.wav")
+    if os.path.exists(f): SUARA["asli"] = f
     for rasa in ("netral", "senang", "sedih", "kaget", "ketawa"):
-        kata = CONTOH[rasa]; f = os.path.join(RUMAH, "ragam_" + rasa + ".wav"); berkas[rasa] = f
+        kata = CONTOH[rasa]; f = os.path.join(rumah(), "ragam_" + rasa + ".wav"); berkas[rasa] = f
+        if rasa == "netral":
+            if not SUARA["asli"]:
+                with ANTRI: mulut()
+            berkas[rasa] = SUARA["asli"]; continue
         if os.path.exists(f): continue
         polos = re.sub(r"\[[^\]]*\]\s*", "", kata); juara = (-1, None, 0)
         for _ in range(3):   # ambil rekaman yang omongannya paling jelas
-            w, sr = ngomong(kata, RASA[rasa], "", 15); t = os.path.join(RUMAH, "coba.wav"); sf.write(t, w, sr)
+            w, sr = ngomong(kata, RASA[rasa], "", 20); t = os.path.join(rumah(), "coba.wav"); sf.write(t, w, sr)
             nilai = SequenceMatcher(None, polos.lower(), dengar(t).lower()).ratio()
             if nilai > juara[0]: juara = (nilai, w, sr)
-            if nilai > 0.85: break
+            if nilai > 0.82: break
         sf.write(f, juara[1], juara[2])
-    SUARA["asli"] = SUARA["asli"] or berkas["netral"]
     with ANTRI: ALAT.pop("suara", None); gc.collect(); torch.cuda.empty_cache()
     for rasa, f in berkas.items():
         with ANTRI: RAGAM[rasa] = lidah().create_voice_clone_prompt(ref_audio=f, ref_text=re.sub(r"\[[^\]]*\]\s*", "", CONTOH[rasa]))
+    SUARA["siap"] = True
 def eja(t, en=False):
     """Angka dan satuan jadi kata, biar gak salah baca."""
     from num2words import num2words
@@ -648,14 +636,12 @@ def eja(t, en=False):
     t = re.sub(r"(\d+)[.,](\d+)", lambda m: kata(m[1]) + (" point " if en else " koma ") + " ".join(kata(d) for d in m[2][:2]), t)
     return re.sub(r"\d{1,15}", lambda m: " " + kata(m[0]) + " ", t).replace("  ", " ").strip()
 def ngomong_cepat(teks, rasa="netral", en=False):
-    h = None if SUARA["tiru"] else sebelas(teks, rasa)
-    if h: return h
     teks = eja(teks, en)
     p = SUARA.get("tiru_cepat") if SUARA["tiru"] else RAGAM.get(MIRIP.get(rasa, rasa)) or RAGAM.get("netral")
     if p is None: return ngomong(teks, RASA[rasa], "", 6)
     for a, b in (("[laughing]", "[laughter]"), ("[Uhm]", "Hmm,"), ("[Shh]", "Sst,"), ("[Question-ei]", "[question-ei]"), ("[Surprise-wa]", "[surprise-wa]"), ("[Dissatisfaction-hnn]", "[dissatisfaction-hnn]")): teks = teks.replace(a, b)
     with ANTRI:
-        v = lidah(); w = v.generate(text=teks, language="en" if en else "id", voice_clone_prompt=p, num_step=24, guidance_scale=2.0)[0]
+        v = lidah(); w = v.generate(text=teks, language="en" if en else "id", voice_clone_prompt=p, num_step=32, guidance_scale=2.0)[0]
         return np.asarray(w, dtype=np.float32).reshape(-1), v.sampling_rate
 def singkat_llm(sistem, isi, maks=60, sampel=False):
     with ANTRI:
@@ -757,6 +743,17 @@ def pasang_suara(id, izin):
     kata = dengar(o)
     with ANTRI: SUARA["tiru_cepat"] = lidah().create_voice_clone_prompt(ref_audio=o, ref_text=kata)
     SUARA["tiru"] = o; return JSON({"ok": True, "pesan": "Udah, sekarang gw pake suara itu."})
+def pilih_suara(n):
+    """Ganti suara Neutral. Pertama kali direkam dulu, sesudah itu langsung."""
+    if not SUARA["siap"]: return JSON({"id": "", "pesan": "Suaranya masih disiapin, tunggu bentar."})
+    id = uuid.uuid4().hex; k = KERJA[id] = kerja_baru()
+    def f():
+        try:
+            SUARA.update(nomor=max(0, min(int(n), len(RUPA) - 1)), asli="", tiru=""); siapin_ragam()
+            w, sr = ngomong_cepat("Hai, ini suara gw yang baru. Gimana, cocok gak?", "senang"); k["audio"] = ke_mp3(w, sr)
+        except Exception as e: k["gagal"] = "Gagal ganti suara: " + str(e)[:160]
+        finally: SUARA["siap"] = True; k["selesai"] = True
+    threading.Thread(target=f, daemon=True).start(); return JSON({"id": id, "pesan": ""})
 def lepas_suara(): SUARA["tiru"] = ""; return JSON({"ok": True})
 def live(berkas, teks, riwayat):
     """Satu giliran mode live: denger, mikir, terus ngomong per kalimat."""
@@ -783,6 +780,7 @@ def live(berkas, teks, riwayat):
                     except Exception: pass
                 jawab = singkat_llm("Your name is Neutral, an AI in a live voice call with a friend. Never introduce yourself as Qwen. You are a program: never claim a home, job, family or past. Reply in " + ("casual spoken English" if en else "bahasa Indonesia gaul Jakarta: always say gw for yourself and lu for the user, never aku, kamu, saya or Anda") + ", one or two short sentences, like a real person talking: react first, be warm, funny and never stiff. No lists, no markdown, no emojis. Start with one feeling tag that fits: [senang] [sedih] [marah] [kaget] [jahil] [mikir] [lembut] [serius] [semangat] [ketawa]. Sometimes add [laugh], [sigh] or [hmm] where a person really would. If you don't know, say so." + bahan, [{"role": p["role"], "content": str(p["content"])[:600]} for p in pesan], 110, True)
             jawab = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F*#`]", "", jawab); k["teks"] = re.sub(r"\[[^\]]*\]\s*", "", jawab).strip(); rasa = "netral"
+            if not SUARA["siap"]: k["gagal"] = k["teks"] + " (suara gw masih disiapin, tunggu semenitan)"; return
             for jenis, isi, r in naskah(jawab):
                 if jenis != "omong": continue
                 for kal in re.findall(r".+?(?:[.!?]+(?=\s|$)|$)", isi):
@@ -800,6 +798,7 @@ output.register_callback("neutral.live", live)
 output.register_callback("neutral.cek_live", cek_live)
 output.register_callback("neutral.pasang_suara", pasang_suara)
 output.register_callback("neutral.lepas_suara", lepas_suara)
+output.register_callback("neutral.pilih_suara", pilih_suara)
 output.register_callback("neutral.mulai", mulai)
 output.register_callback("neutral.cek", cek)
 output.register_callback("neutral.stop", henti)
