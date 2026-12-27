@@ -554,6 +554,31 @@ LEDAK = {w: k for k, v in {"laughing": ["laugh", "laughing", "laughter", "laughs
 RASA = {"senang": "cheerful, bright and smiling", "ketawa": "bursting with laughter, playful", "sedih": "sad, soft and trembling", "marah": "angry, sharp and intense", "kaget": "shocked, high energy", "jahil": "teasing, mischievous grin", "mikir": "thoughtful, slower pace", "bisik": "whispering, very close and breathy", "takut": "scared, shaky breath", "semangat": "hyped, energetic and fast", "lembut": "gentle, warm and calm", "serius": "calm, serious and clear", "ngantuk": "sleepy, slow, yawning", "netral": "natural, lively everyday conversation"}
 RASA_LAIN = {"happy": "senang", "bahagia": "senang", "sad": "sedih", "nangis": "sedih", "crying": "sedih", "angry": "marah", "surprised": "kaget", "shocked": "kaget", "whisper": "bisik", "whispering": "bisik", "bisik bisik": "bisik", "scared": "takut", "excited": "semangat", "gentle": "lembut", "calm": "lembut", "serious": "serius", "sleepy": "ngantuk", "teasing": "jahil", "playful": "jahil", "thinking": "mikir", "neutral": "netral"}
 
+def ambil_kunci(n):
+    """Kunci dari menu Secrets (ikon kunci) di Colab. Gak pernah ditampilin atau disimpen."""
+    try:
+        from google.colab import userdata
+        return (userdata.get(n) or "").strip()
+    except Exception: return ""
+KUNCI11 = ambil_kunci("ELEVENLABS_API_KEY"); SEBELAS = {"suara": ambil_kunci("ELEVENLABS_VOICE") if KUNCI11 else "", "mati": ""}
+RASA11 = {"senang": "[happy]", "ketawa": "[laughs]", "sedih": "[sad]", "marah": "[angry]", "kaget": "[surprised]", "jahil": "[mischievously]", "mikir": "[thoughtful]", "bisik": "[whispers]", "takut": "[scared]", "semangat": "[excited]", "lembut": "[gently]", "serius": "[serious]", "ngantuk": "[sleepy]", "netral": ""}
+def sebelas(teks, rasa="netral"):
+    """ElevenLabs v3. Balikin None kalo gak ada kunci atau kuotanya abis, biar pindah ke suara lokal."""
+    if not KUNCI11 or SEBELAS["mati"]: return None
+    kepala = {"xi-api-key": KUNCI11}
+    try:
+        if not SEBELAS["suara"]:
+            r = requests.get("https://api.elevenlabs.io/v1/voices", headers=kepala, timeout=15); r.raise_for_status(); v = r.json()["voices"]
+            v = [x for x in v if x.get("category") == "premade"] or v
+            SEBELAS["suara"] = next((x for x in v if (x.get("labels") or {}).get("gender") == "male" and (x.get("labels") or {}).get("age") == "young"), v[0])["voice_id"]
+        for a, b in (("[laughing]", "[laughs]"), ("[sigh]", "[sighs]"), ("[Uhm]", "Hmm..."), ("[Shh]", "Ssst..."), ("[Question-ei]", "Hah?"), ("[Surprise-wa]", "[gasps]"), ("[Dissatisfaction-hnn]", "Hmph!")): teks = teks.replace(a, b)
+        r = requests.post("https://api.elevenlabs.io/v1/text-to-speech/" + SEBELAS["suara"], params={"output_format": "mp3_44100_128"}, headers=kepala, json={"text": (RASA11[rasa] + " " + teks).strip(), "model_id": "eleven_v3"}, timeout=60)
+        if r.status_code != 200:
+            if r.status_code in (401, 402, 403, 429): SEBELAS["mati"] = "ElevenLabs nolak (kode %d), jadi pindah ke suara lokal." % r.status_code; print(SEBELAS["mati"])
+            return None
+        b = subprocess.run(["ffmpeg", "-v", "error", "-i", "-", "-f", "f32le", "-ac", "1", "-ar", "44100", "-"], input=r.content, capture_output=True).stdout
+        return (np.frombuffer(b, np.float32).copy(), 44100) if len(b) > 4000 else None
+    except Exception: return None
 def longgar(butuh, buang):
     """Kosongin memori GPU kalo model berikutnya gak muat."""
     if torch.cuda.mem_get_info()[0] + torch.cuda.memory_reserved() - torch.cuda.memory_allocated() < butuh * 1e9:
@@ -573,7 +598,7 @@ def mulut():
     if not SUARA["asli"]:
         f = os.path.join(RUMAH, "suara_neutral.wav")
         torch.manual_seed(7)
-        w = v.generate(text="(A young Indonesian man in his early twenties, warm, clear, playful and friendly)Halo, gw Neutral. Seneng banget akhirnya bisa ngobrol langsung sama lu hari ini!", cfg_value=2.0, inference_timesteps=10)
+        w = v.generate(text="(A young Indonesian man in his early twenties, warm, clear, friendly, natural studio recording)Halo, gw Neutral. Seneng banget akhirnya bisa ngobrol langsung sama lu hari ini!", cfg_value=2.0, inference_timesteps=20)
         sf.write(f, w, v.tts_model.sample_rate); SUARA["asli"] = f
     return v
 def ngomong(teks, gaya="natural, lively everyday conversation", pemeran="", langkah=8):
@@ -591,25 +616,34 @@ def lidah():
         from omnivoice import OmniVoice
         ALAT["lidah"] = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cuda:0", dtype=torch.float16)
     return ALAT["lidah"]
+MIRIP = {"jahil": "senang", "semangat": "senang", "marah": "kaget", "takut": "sedih", "lembut": "netral", "mikir": "netral", "serius": "netral", "bisik": "netral", "ngantuk": "netral"}
 def siapin_ragam():
-    """Rekam suara Neutral di tiap emosi sekali aja, terus ditiru model cepat pas live."""
-    for rasa, kata in CONTOH.items():
-        f = os.path.join(RUMAH, "ragam_" + rasa + ".wav")
-        if not os.path.exists(f):
-            if rasa == "netral":
-                f = os.path.join(RUMAH, "suara_neutral.wav")
-                if os.path.exists(f): SUARA["asli"] = f
-                else:
-                    with ANTRI: mulut()
-            else: w, sr = ngomong(kata, RASA[rasa]); sf.write(f, w, sr)
-        with ANTRI: RAGAM[rasa] = lidah().create_voice_clone_prompt(ref_audio=f, ref_text=re.sub(r"\[[^\]]*\]\s*", "", kata))
+    """Rekam suara Neutral di beberapa emosi sekali aja, terus ditiru model cepat pas live."""
+    if KUNCI11 and not SEBELAS["mati"]: return
+    from difflib import SequenceMatcher
+    berkas = {}
+    for rasa in ("netral", "senang", "sedih", "kaget", "ketawa"):
+        kata = CONTOH[rasa]; f = os.path.join(RUMAH, "ragam_" + rasa + ".wav"); berkas[rasa] = f
+        if os.path.exists(f): continue
+        polos = re.sub(r"\[[^\]]*\]\s*", "", kata); juara = (-1, None, 0)
+        for _ in range(3):   # ambil rekaman yang omongannya paling jelas
+            w, sr = ngomong(kata, RASA[rasa], "", 15); t = os.path.join(RUMAH, "coba.wav"); sf.write(t, w, sr)
+            nilai = SequenceMatcher(None, polos.lower(), dengar(t).lower()).ratio()
+            if nilai > juara[0]: juara = (nilai, w, sr)
+            if nilai > 0.85: break
+        sf.write(f, juara[1], juara[2])
+    SUARA["asli"] = SUARA["asli"] or berkas["netral"]
     with ANTRI: ALAT.pop("suara", None); gc.collect(); torch.cuda.empty_cache()
+    for rasa, f in berkas.items():
+        with ANTRI: RAGAM[rasa] = lidah().create_voice_clone_prompt(ref_audio=f, ref_text=re.sub(r"\[[^\]]*\]\s*", "", CONTOH[rasa]))
 def ngomong_cepat(teks, rasa="netral", en=False):
-    p = SUARA.get("tiru_cepat") if SUARA["tiru"] else RAGAM.get(rasa) or RAGAM.get("netral")
+    h = None if SUARA["tiru"] else sebelas(teks, rasa)
+    if h: return h
+    p = SUARA.get("tiru_cepat") if SUARA["tiru"] else RAGAM.get(MIRIP.get(rasa, rasa)) or RAGAM.get("netral")
     if p is None: return ngomong(teks, RASA[rasa], "", 6)
     for a, b in (("[laughing]", "[laughter]"), ("[Uhm]", "Hmm,"), ("[Shh]", "Sst,"), ("[Question-ei]", "[question-ei]"), ("[Surprise-wa]", "[surprise-wa]"), ("[Dissatisfaction-hnn]", "[dissatisfaction-hnn]")): teks = teks.replace(a, b)
     with ANTRI:
-        v = lidah(); w = v.generate(text=teks, language="en" if en else "id", voice_clone_prompt=p, num_step=16, guidance_scale=2.0)[0]
+        v = lidah(); w = v.generate(text=teks, language="en" if en else "id", voice_clone_prompt=p, num_step=24, guidance_scale=2.0)[0]
         return np.asarray(w, dtype=np.float32).reshape(-1), v.sampling_rate
 def singkat_llm(sistem, isi, maks=60, sampel=False):
     with ANTRI:
@@ -660,7 +694,7 @@ def rekam(t, pemeran="", k=None, cepat=False):
                 w, sr, c = efek(isi); w = w[:sr * 8] * (0.55 / (float(np.abs(w).max()) or 1)); catat += [c] if c else []
             else:
                 if k: tahap(k, "Ngerekam: " + isi[:50])
-                w, sr = ngomong_cepat(isi, rasa, bahasa_inggris([{"role": "user", "content": isi}])) if cepat else ngomong(isi, RASA[rasa], pemeran); w = w * (0.85 / (float(np.abs(w).max()) or 1))
+                w, sr = ngomong_cepat(isi, rasa, bahasa_inggris([{"role": "user", "content": isi}])) if cepat or not pemeran else ngomong(isi, RASA[rasa], pemeran); w = w * (0.85 / (float(np.abs(w).max()) or 1))
         except ValueError as e: catat.append(str(e)); continue
         w = samain(w, sr, SR); n = min(len(w) // 2, 480); w = w.copy(); w[:n] *= np.linspace(0, 1, n); w[-n:] *= np.linspace(1, 0, n)
         out = np.concatenate([out, w, np.zeros(int(SR * 0.12), np.float32)])
