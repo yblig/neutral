@@ -288,10 +288,10 @@ def baca_berkas(f, q):
         lama = next((float(x) for x in reversed(c) if re.fullmatch(r"[\d.]+", x)), 0); hasil = "Durasi %d detik." % lama
         if "video" in c:
             g = []
-            for t in np.linspace(0, max(lama - 0.3, 0), 8):
-                b = subprocess.run(["ffmpeg", "-v", "error", "-ss", "%.2f" % t, "-i", p, "-frames:v", "1", "-vf", "scale=512:-2", "-f", "image2pipe", "-c:v", "mjpeg", "-"], capture_output=True).stdout
+            for t in np.linspace(0, max(lama - 0.3, 0), 5):
+                b = subprocess.run(["ffmpeg", "-v", "error", "-ss", "%.2f" % t, "-i", p, "-frames:v", "1", "-vf", "scale=416:-2", "-f", "image2pipe", "-c:v", "mjpeg", "-"], capture_output=True).stdout
                 if b: g.append(Image.open(__import__("io").BytesIO(b)).convert("RGB"))
-            if g: hasil += "\nYang keliatan di 8 potongan gambarnya: " + lihat(g, "These are frames from one video in time order. Describe what happens from start to end, including any readable text. Then answer: " + q)
+            if g: hasil += "\nYang keliatan di 5 potongan gambarnya: " + lihat(g, "These are frames from one video in time order. Describe what happens from start to end, including any readable text. Be brief. Then answer: " + q, 180)
         if "audio" in c: hasil += "\nYang kedengeran (transkrip otomatis, bisa salah): " + (pilih_isi(dengar(p), q, 6000) or "gak ada omongan yang jelas")
         return hasil
     mentah = open(p, "rb").read(400000)
