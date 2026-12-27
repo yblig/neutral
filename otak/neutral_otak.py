@@ -597,8 +597,10 @@ def siapin_ragam():
         f = os.path.join(GUDANG, "ragam_" + rasa + ".wav")
         if not os.path.exists(f):
             if rasa == "netral":
-                with ANTRI: mulut()
-                f = SUARA["asli"]
+                f = os.path.join(GUDANG, "suara_neutral.wav")
+                if os.path.exists(f): SUARA["asli"] = f
+                else:
+                    with ANTRI: mulut()
             else: w, sr = ngomong(kata, RASA[rasa]); sf.write(f, w, sr)
         with ANTRI: RAGAM[rasa] = lidah().create_voice_clone_prompt(ref_audio=f, ref_text=re.sub(r"\[[^\]]*\]\s*", "", kata))
     with ANTRI: ALAT.pop("suara", None); gc.collect(); torch.cuda.empty_cache()
@@ -758,12 +760,11 @@ output.register_callback("neutral.stop", henti)
 output.register_callback("neutral.unggah", unggah)
 
 def panaskan():
-    with ANTRI: mata()
     with ANTRI: telinga()
+    try: siapin_ragam()
+    except Exception as e: print("Suara belum bisa dimuat:", str(e)[:200])
+    with ANTRI: mata()
     try: lihat([Image.new("RGB", (640, 480), "white")], "Apa warnanya?", 12)
     except Exception: pass
-    try:
-        siapin_ragam()
-    except Exception as e: print("Suara belum bisa dimuat:", str(e)[:200])
 threading.Thread(target=panaskan, daemon=True).start()
 def tampil(html): display(HTML(html))
