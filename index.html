@@ -152,7 +152,7 @@ function tulis(w,t,sb){
 }
 function bulat(sb,k){return tautan(sb[k].url,'b0',String(k+1),'Sumber: '+sb[k].judul)}
 function pratinjau(ai,kode){
-  var a=el('div','al'),f=el('iframe'),p=el('pre','',kode);p.hidden=true;f.setAttribute('sandbox','allow-scripts');f.title='Preview web';f.srcdoc=kode;
+  var a=el('div','al'),f=el('iframe'),p=el('pre','',kode);p.hidden=true;f.setAttribute('sandbox','allow-scripts allow-forms allow-modals');f.title='Preview web';f.srcdoc=kode;
   a.append(ti('liat','Preview',function(){f.hidden=false;p.hidden=true}),ti('kode','Kode',function(){f.hidden=true;p.hidden=false}),ti('unduh','Download',function(){unduh('web-neutral.html',kode,'text/html')}));ai.append(a,f,p)}
 function peta(ai,d){
   var mp=el('iframe'),gl=el('div','lk'),gm=tautan('','','Buka di Google Maps','Buka di Google Maps');mp.title='Peta';mp.style.cssText='height:300px;margin-top:12px';
