@@ -549,7 +549,7 @@ def cek(id, n):
 
 # ---- Suara: ngomong ekspresif, efek suara, tiru suara, mode live ----
 import gc, json as _json, soundfile as sf
-SUARA = {"tiru": "", "asli": ""}
+SUARA = {"tiru": "", "asli": ""}; RUMAH = os.path.expanduser("~/neutral_suara"); os.makedirs(RUMAH, exist_ok=True)
 LEDAK = {w: k for k, v in {"laughing": ["laugh", "laughing", "laughter", "laughs", "ketawa", "ngakak", "tertawa", "haha", "chuckle", "giggle"], "sigh": ["sigh", "sighs", "hela napas", "napas panjang"], "Uhm": ["uhm", "um", "hmm"], "Shh": ["shh", "sst", "ssst"], "Question-ei": ["hah", "huh", "eh"], "Surprise-wa": ["wow", "wah", "gasp"], "Dissatisfaction-hnn": ["hmph", "ngambek"]}.items() for w in v}
 RASA = {"senang": "cheerful, bright and smiling", "ketawa": "bursting with laughter, playful", "sedih": "sad, soft and trembling", "marah": "angry, sharp and intense", "kaget": "shocked, high energy", "jahil": "teasing, mischievous grin", "mikir": "thoughtful, slower pace", "bisik": "whispering, very close and breathy", "takut": "scared, shaky breath", "semangat": "hyped, energetic and fast", "lembut": "gentle, warm and calm", "serius": "calm, serious and clear", "ngantuk": "sleepy, slow, yawning", "netral": "natural, lively everyday conversation"}
 RASA_LAIN = {"happy": "senang", "bahagia": "senang", "sad": "sedih", "nangis": "sedih", "crying": "sedih", "angry": "marah", "surprised": "kaget", "shocked": "kaget", "whisper": "bisik", "whispering": "bisik", "bisik bisik": "bisik", "scared": "takut", "excited": "semangat", "gentle": "lembut", "calm": "lembut", "serious": "serius", "sleepy": "ngantuk", "teasing": "jahil", "playful": "jahil", "thinking": "mikir", "neutral": "netral"}
@@ -571,7 +571,7 @@ def mulut():
         gc.collect(); torch.cuda.empty_cache()
     v = ALAT["suara"]
     if not SUARA["asli"]:
-        f = os.path.join(GUDANG, "suara_neutral.wav")
+        f = os.path.join(RUMAH, "suara_neutral.wav")
         torch.manual_seed(7)
         w = v.generate(text="(A young Indonesian man in his early twenties, warm, clear, playful and friendly)Halo, gw Neutral. Seneng banget akhirnya bisa ngobrol langsung sama lu hari ini!", cfg_value=2.0, inference_timesteps=10)
         sf.write(f, w, v.tts_model.sample_rate); SUARA["asli"] = f
@@ -594,10 +594,10 @@ def lidah():
 def siapin_ragam():
     """Rekam suara Neutral di tiap emosi sekali aja, terus ditiru model cepat pas live."""
     for rasa, kata in CONTOH.items():
-        f = os.path.join(GUDANG, "ragam_" + rasa + ".wav")
+        f = os.path.join(RUMAH, "ragam_" + rasa + ".wav")
         if not os.path.exists(f):
             if rasa == "netral":
-                f = os.path.join(GUDANG, "suara_neutral.wav")
+                f = os.path.join(RUMAH, "suara_neutral.wav")
                 if os.path.exists(f): SUARA["asli"] = f
                 else:
                     with ANTRI: mulut()
