@@ -243,7 +243,7 @@ def cari_gambar(q):
         if g: return g[:4]
     return []
 
-UNGGAH = {}; ALAT = {}; GUDANG = tempfile.mkdtemp()
+UNGGAH = {}; ALAT = globals().get("ALAT") or {}; GUDANG = tempfile.mkdtemp()
 
 def unggah(id, nama, potong):
     if not re.fullmatch(r"[0-9a-f]{8,40}", id): return JSON({"ok": False})
@@ -254,6 +254,10 @@ def unggah(id, nama, potong):
     return JSON({"ok": True})
 
 def mata():
+    try: return mata_muat()
+    except Exception:   # GPU penuh: lepas suara dulu, nanti dimuat lagi pas dipake
+        ALAT.pop("lidah", None); ALAT.pop("suara", None); gc.collect(); torch.cuda.empty_cache(); return mata_muat()
+def mata_muat():
     from transformers import AutoProcessor, AutoModelForImageTextToText
     if "mata" not in ALAT:
         longgar(4.2, "suara")
@@ -556,7 +560,7 @@ def cek(id, n):
 
 # ---- Suara: ngomong ekspresif, efek suara, tiru suara, mode live ----
 import gc, json as _json, soundfile as sf
-SUARA = {"tiru": "", "asli": "", "nomor": 0, "siap": False}; RUMAH = os.path.expanduser("~/neutral_suara_cewek")
+SUARA = globals().get("SUARA") or {"tiru": "", "asli": "", "nomor": 0, "siap": False}; RUMAH = os.path.expanduser("~/neutral_suara_cewek")
 def rumah():
     d = os.path.join(RUMAH, str(SUARA["nomor"])); os.makedirs(d, exist_ok=True); return d
 LEDAK = {w: k for k, v in {"laughing": ["laugh", "laughing", "laughter", "laughs", "ketawa", "ngakak", "tertawa", "haha", "chuckle", "giggle"], "sigh": ["sigh", "sighs", "hela napas", "napas panjang"], "Uhm": ["uhm", "um", "hmm"], "Shh": ["shh", "sst", "ssst"], "Question-ei": ["hah", "huh", "eh"], "Surprise-wa": ["wow", "wah", "gasp"], "Dissatisfaction-hnn": ["hmph", "ngambek"]}.items() for w in v}
@@ -601,7 +605,7 @@ def ngomong(teks, gaya="natural, lively everyday conversation", pemeran="", lang
         return np.asarray(w, dtype=np.float32).reshape(-1), v.tts_model.sample_rate
 CONTOH = {"netral": "Halo, gw Neutral. Seneng banget akhirnya bisa ngobrol langsung sama lu hari ini!", "senang": "Wah, asik banget sih! Gw ikut seneng dengernya, beneran deh, keren parah!", "ketawa": "[laughing] Aduh, lucu banget sumpah! Gw gak kuat, lu ada ada aja!", "sedih": "Yah, gw ikut sedih dengernya. Pasti berat banget ya buat lu, gw temenin di sini.", "kaget": "Hah, serius lu? Ya ampun, gw kaget banget, kok bisa gitu sih!", "jahil": "Hmm, masa sih? Gw jadi curiga nih, jangan jangan lu yang makan kuenya, hayo ngaku.", "mikir": "Hmm, bentar ya, gw pikirin dulu. Kayaknya sih ada cara yang lebih gampang.", "lembut": "Pelan pelan aja ya, gak usah buru buru. Lu udah hebat kok sampe sini.", "marah": "Ih, kesel banget gw dengernya! Kok ada sih orang yang tega kayak gitu!", "serius": "Oke, dengerin gw baik baik ya. Ini penting, jadi pelan pelan aja."}
 CONTOH_EN = {"en_netral": "Hey, I'm Neutral. I've been looking forward to talking with you, so what's on your mind today?", "en_senang": "Oh wow, that's amazing! I'm so happy for you, seriously, you totally earned it!"}
-RAGAM = {}   # rasa -> prompt suara buat model cepat
+RAGAM = globals().get("RAGAM") or {}   # rasa -> prompt suara buat model cepat
 def lidah():
     """Model suara cepat buat live dan bacain. Bobotnya buat pemakaian non komersial (CC BY-NC)."""
     if "lidah" not in ALAT:
@@ -610,9 +614,10 @@ def lidah():
         ALAT["lidah"] = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cuda:0", dtype=torch.float16)
     return ALAT["lidah"]
 MIRIP = {"jahil": "senang", "semangat": "senang", "marah": "kaget", "takut": "sedih", "lembut": "netral", "mikir": "netral", "serius": "netral", "bisik": "netral", "ngantuk": "netral"}
-def siapin_ragam():
+def siapin_ragam(paksa=False):
     """Rekam suara Neutral di beberapa emosi sekali aja, terus ditiru model cepat pas live."""
     from difflib import SequenceMatcher
+    if SUARA["siap"] and RAGAM and "lidah" in ALAT and not paksa: return
     berkas = {}; SUARA["siap"] = False; f = os.path.join(rumah(), "suara_neutral.wav")
     if os.path.exists(f): SUARA["asli"] = f
     for rasa in ("netral", "senang", "sedih", "kaget", "ketawa"):
@@ -769,7 +774,7 @@ def pilih_suara(n):
     id = uuid.uuid4().hex; k = KERJA[id] = kerja_baru()
     def f():
         try:
-            SUARA.update(nomor=max(0, min(int(n), len(RUPA) - 1)), asli="", tiru=""); siapin_ragam()
+            SUARA.update(nomor=max(0, min(int(n), len(RUPA) - 1)), asli="", tiru=""); siapin_ragam(True)
             w, sr = ngomong_cepat("Hai, ini suara gw yang baru. Gimana, cocok gak?", "senang"); k["audio"] = ke_mp3(w, sr)
         except Exception as e: k["gagal"] = "Gagal ganti suara: " + str(e)[:160]
         finally: SUARA["siap"] = True; k["selesai"] = True
