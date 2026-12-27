@@ -342,7 +342,7 @@ I('bLive').onclick=function(){
         var id=(await panggil('neutral.mulai',[O.riwayat.concat([{role:'user',content:teks}]),{},[]])).id,d;do{await tunggu(150);d=await panggil('neutral.cek',[id,0])}while(!d.selesai);if(!hidup||g!==giliran)return;
         var b=bersih(d.teks||d.gagal).replace(/\[\d+\]/g,'').split('\n\n')[0];catat(teks,b);keadaan='ngomong';M.rasa=/112|119/.test(b)?'serius':'senang';tulisKet(b,teks);var j=true;
         (function mulut(){if(!j||g!==giliran){M.keras=0;return}M.keras=.25+.45*Math.abs(Math.sin(performance.now()/95))*Math.random();setTimeout(mulut,70)})();
-        await new Promise(function(r){suaraBrowser(b,r);setTimeout(r,3000+b.length*110)});j=false;if(hidup&&g===giliran)dengar();return}
+        var t9=performance.now();await new Promise(function(r){suaraBrowser(b,r);setTimeout(r,3000+b.length*110)});j=false;if(performance.now()-t9<900)await tunggu(1500+b.length*45);if(hidup&&g===giliran)dengar();return}
       var berkas=blob?await unggahBlob(blob,'live'):'';if(g!==giliran)return;
       var L=(await panggil('neutral.live',[berkas,teks,O.riwayat.slice(-8)])).id;if(g!==giliran)return;idL=L;var n=0,antri=[],habis=false,e0='',tanya=teks,semua1='';
       var ambil=(async function(){for(;;){var d=await panggil('neutral.cek_live',[L,n]);if(!hidup||g!==giliran)return;if(d.dengar&&!tanya){tanya=d.dengar;tulisKet('Bentar, gw mikir',tanya)}n+=d.potongan.length;antri=antri.concat(d.potongan);semua1=d.teks;e0=d.gagal;if(d.selesai){habis=true;return}await tunggu(200)}})();ambil.catch(function(e){e0=e.message;habis=true});
