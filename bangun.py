@@ -6,7 +6,7 @@ open("index.html", "w").write('''<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Neutral</title>
-<meta name="description" content="Neutral, AI temen ngobrol yang bisa cek cuaca, kurs, peta, dan bikin grafik.">
+<meta name="description" content="Neutral, AI temen ngobrol yang bisa ngobrol langsung, cek cuaca, kurs, peta, dan bikin grafik.">
 <meta name="theme-color" content="#0C0A18">
 <link rel="icon" href="aset/ikon.png">
 <script src="aset/qrcode.js"></script>
