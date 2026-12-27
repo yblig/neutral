@@ -585,11 +585,11 @@ def mulut():
             if juara > 0.82: break
         SUARA["asli"] = f
     return v
-def ngomong(teks, gaya="natural, lively everyday conversation", pemeran="", langkah=8):
+def ngomong(teks, gaya="natural, lively everyday conversation", pemeran="", langkah=8, acuan=""):
     """Satu potong ucapan. pemeran = deskripsi suara baru, kosong = suara Neutral atau suara yang ditiru."""
     teks = eja(teks, bahasa_inggris([{"role": "user", "content": teks}]))
     with ANTRI:
-        v = mulut(); ref = {} if pemeran else {"reference_wav_path": SUARA["tiru"] or SUARA["asli"]}
+        v = mulut(); ref = {} if pemeran else {"reference_wav_path": acuan or SUARA["tiru"] or SUARA["asli"]}
         with torch.inference_mode(): w = v.generate(text="(" + (pemeran + ", " if pemeran else "") + gaya + ")" + teks, cfg_value=2.0, inference_timesteps=langkah, **ref)
         return np.asarray(w, dtype=np.float32).reshape(-1), v.tts_model.sample_rate
 CONTOH = {"netral": "Halo, gw Neutral. Seneng banget akhirnya bisa ngobrol langsung sama lu hari ini!", "senang": "Wah, asik banget sih! Gw ikut seneng dengernya, beneran deh, keren parah!", "ketawa": "[laughing] Aduh, lucu banget sumpah! Gw gak kuat, lu ada ada aja!", "sedih": "Yah, gw ikut sedih dengernya. Pasti berat banget ya buat lu, gw temenin di sini.", "kaget": "Hah, serius lu? Ya ampun, gw kaget banget, kok bisa gitu sih!", "jahil": "Hmm, masa sih? Gw jadi curiga nih, jangan jangan lu yang makan kuenya, hayo ngaku.", "mikir": "Hmm, bentar ya, gw pikirin dulu. Kayaknya sih ada cara yang lebih gampang.", "lembut": "Pelan pelan aja ya, gak usah buru buru. Lu udah hebat kok sampe sini.", "marah": "Ih, kesel banget gw dengernya! Kok ada sih orang yang tega kayak gitu!", "serius": "Oke, dengerin gw baik baik ya. Ini penting, jadi pelan pelan aja."}
@@ -628,7 +628,7 @@ def siapin_ragam():
         if os.path.exists(f): continue
         juara = (-1, None, 0); rupa = re.sub("Indonesian", "American", RUPA[SUARA["nomor"]]) + ", native American English accent"
         for _ in range(2):
-            w, sr = ngomong(kata, "cheerful and excited" if "senang" in rasa else "natural conversation", rupa, 20); t = os.path.join(rumah(), "coba.wav"); sf.write(t, w, sr)
+            w, sr = ngomong(kata, "cheerful and excited" if "senang" in rasa else "natural conversation", "" if "senang" in rasa else rupa, 20, berkas["en_netral"]); t = os.path.join(rumah(), "coba.wav"); sf.write(t, w, sr)
             nilai = SequenceMatcher(None, kata.lower(), dengar(t).lower()).ratio()
             if nilai > juara[0]: juara = (nilai, w, sr)
             if nilai > 0.9: break
